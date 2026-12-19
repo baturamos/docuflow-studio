@@ -1,0 +1,110 @@
+[
+  {
+    "id": "tpl-1797687157241-99b93505",
+    "title": "Ziraat Ekran",
+    "fileName": "Bir alt başlık ekleyin.pdf",
+    "storedFileName": "tpl-1797687157241-99b93505.pdf",
+    "fileUrl": "/templates/tpl-1797687157241-99b93505.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797687157241-99b93505-thumb.jpg",
+    "thumbnailFileName": "tpl-1797687157241-99b93505-thumb.jpg",
+    "createdAt": "2026-12-19T13:32:37.248Z"
+  },
+  {
+    "id": "tpl-1797686985123-b055d253",
+    "title": "denizbank dekont",
+    "fileName": "denizbank.pdf",
+    "storedFileName": "tpl-1797686985123-b055d253.pdf",
+    "fileUrl": "/templates/tpl-1797686985123-b055d253.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797686985123-b055d253-thumb.jpg",
+    "thumbnailFileName": "tpl-1797686985123-b055d253-thumb.jpg",
+    "createdAt": "2026-12-19T13:29:45.130Z"
+  },
+  {
+    "id": "tpl-1797686978315-39e5f841",
+    "title": "papara",
+    "fileName": "papara.pdf",
+    "storedFileName": "tpl-1797686978315-39e5f841.pdf",
+    "fileUrl": "/templates/tpl-1797686978315-39e5f841.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797686978315-39e5f841-thumb.jpg",
+    "thumbnailFileName": "tpl-1797686978315-39e5f841-thumb.jpg",
+    "createdAt": "2026-12-19T13:29:38.323Z"
+  },
+  {
+    "id": "tpl-1797686974202-ed436d65",
+    "title": "denizbank ekran goruntusu",
+    "fileName": "denizbank-ekran-goruntusu.pdf",
+    "storedFileName": "tpl-1797686974202-ed436d65.pdf",
+    "fileUrl": "/templates/tpl-1797686974202-ed436d65.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797686974202-ed436d65-thumb.jpg",
+    "thumbnailFileName": "tpl-1797686974202-ed436d65-thumb.jpg",
+    "createdAt": "2026-12-19T13:29:34.208Z"
+  },
+  {
+    "id": "tpl-1797686968469-6f2f4b57",
+    "title": "Ziraat Dekont",
+    "fileName": "ZİRAAT DEKONT.pdf",
+    "storedFileName": "tpl-1797686968469-6f2f4b57.pdf",
+    "fileUrl": "/templates/tpl-1797686968469-6f2f4b57.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797686968469-6f2f4b57-thumb.jpg",
+    "thumbnailFileName": "tpl-1797686968469-6f2f4b57-thumb.jpg",
+    "createdAt": "2026-12-19T13:29:28.479Z"
+  },
+  {
+    "id": "tpl-1797686960081-397e8e0f",
+    "title": "Yapıkredi Dekont",
+    "fileName": "YAPIKREDİ.pdf",
+    "storedFileName": "tpl-1797686960081-397e8e0f.pdf",
+    "fileUrl": "/templates/tpl-1797686960081-397e8e0f.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797686960081-397e8e0f-thumb.jpg",
+    "thumbnailFileName": "tpl-1797686960081-397e8e0f-thumb.jpg",
+    "createdAt": "2026-12-19T13:29:20.087Z"
+  },
+  {
+    "id": "tpl-1797686949772-805e6f3c",
+    "title": "Garanti Bankası",
+    "fileName": "Garanti.pdf",
+    "storedFileName": "tpl-1797686949772-805e6f3c.pdf",
+    "fileUrl": "/templates/tpl-1797686949772-805e6f3c.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797686949772-805e6f3c-thumb.jpg",
+    "thumbnailFileName": "tpl-1797686949772-805e6f3c-thumb.jpg",
+    "createdAt": "2026-12-19T13:29:09.778Z"
+  },
+  {
+    "id": "tpl-1797686943104-e662073b",
+    "title": "Yapıkredi Ekran Görüntüsü",
+    "fileName": "Yapıkredi ekran.pdf",
+    "storedFileName": "tpl-1797686943104-e662073b.pdf",
+    "fileUrl": "/templates/tpl-1797686943104-e662073b.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797686943104-e662073b-thumb.jpg",
+    "thumbnailFileName": "tpl-1797686943104-e662073b-thumb.jpg",
+    "createdAt": "2026-12-19T13:29:03.110Z"
+  },
+  {
+    "id": "tpl-1797686929624-b311c30f",
+    "title": "İş Bankası",
+    "fileName": "işbankası.pdf",
+    "storedFileName": "tpl-1797686929624-b311c30f.pdf",
+    "fileUrl": "/templates/tpl-1797686929624-b311c30f.pdf",
+    "fileType": "pdf",
+    "mimeType": "application/pdf",
+    "thumbnailUrl": "/templates/tpl-1797686929624-b311c30f-thumb.jpg",
+    "thumbnailFileName": "tpl-1797686929624-b311c30f-thumb.jpg",
+    "createdAt": "2026-12-19T13:28:49.631Z"
+  }
+]
