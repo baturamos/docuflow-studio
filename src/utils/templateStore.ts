@@ -1,8 +1,9 @@
-import type { SavedTemplate } from '../types';
+import type { SavedTemplate, TemplateCategory } from '../types';
 
 interface ApiTemplateRecord {
   id: string;
   title: string;
+  category?: TemplateCategory;
   fileName?: string;
   file_name?: string;
   fileUrl?: string;
@@ -20,6 +21,7 @@ interface ApiTemplateRecord {
 interface LocalTemplateRecord {
   id: string;
   title: string;
+  category?: TemplateCategory;
   fileName: string;
   fileType: 'pdf' | 'image';
   mimeType: string;
@@ -218,6 +220,7 @@ function normalizeApiRecords(records: ApiTemplateRecord[]): SavedTemplate[] {
       return {
         id: item.id,
         title: item.title || fileName.replace(/\.[^.]+$/, ''),
+        category: item.category === 'outgoing' ? 'outgoing' : ('incoming' as const),
         fileName,
         fileType,
         mimeType,
@@ -281,6 +284,7 @@ export async function listTemplates(): Promise<SavedTemplate[]> {
   const localTemplates: SavedTemplate[] = localRecords.map((rec) => ({
     id: rec.id,
     title: rec.title,
+    category: rec.category === 'outgoing' ? 'outgoing' : 'incoming',
     fileName: rec.fileName,
     fileType: rec.fileType,
     mimeType: rec.mimeType,
@@ -304,6 +308,7 @@ export async function listTemplates(): Promise<SavedTemplate[]> {
 export interface AddTemplateInput {
   file: File;
   title: string;
+  category: TemplateCategory;
   thumbnailDataUrl: string;
   adminPassword: string;
 }
@@ -315,6 +320,7 @@ export interface AddTemplateInput {
  */
 export async function addTemplate(input: AddTemplateInput): Promise<SavedTemplate> {
   const cleanTitle = input.title.trim() || input.file.name.replace(/\.[^.]+$/, '') || 'Template';
+  const category: TemplateCategory = input.category === 'outgoing' ? 'outgoing' : 'incoming';
   const fileType = inferFileType(input.file.name, input.file.type);
   const mimeType = inferMimeType(input.file.name, input.file.type);
   const fileBase64 = await fileToDataUrl(input.file);
@@ -330,6 +336,7 @@ export async function addTemplate(input: AddTemplateInput): Promise<SavedTemplat
       },
       body: JSON.stringify({
         title: cleanTitle,
+        category,
         fileName: input.file.name,
         fileType,
         fileBase64,
@@ -375,6 +382,7 @@ export async function addTemplate(input: AddTemplateInput): Promise<SavedTemplat
   const localRecord: LocalTemplateRecord = {
     id,
     title: cleanTitle,
+    category,
     fileName: input.file.name,
     fileType,
     mimeType,
@@ -388,6 +396,7 @@ export async function addTemplate(input: AddTemplateInput): Promise<SavedTemplat
   return {
     id,
     title: cleanTitle,
+    category,
     fileName: input.file.name,
     fileType,
     mimeType,

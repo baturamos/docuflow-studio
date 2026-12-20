@@ -81,9 +81,12 @@ export interface LoadedPdfDocument {
   pages: PdfPageMeta[];
 }
 
+export type TemplateCategory = 'incoming' | 'outgoing';
+
 export interface SavedTemplate {
   id: string;
   title: string;
+  category: TemplateCategory;
   fileName: string;
   fileType: 'pdf' | 'image';
   mimeType: string;

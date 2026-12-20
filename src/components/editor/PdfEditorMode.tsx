@@ -21,7 +21,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
-import type { LoadedPdfDocument, PdfTextBlock, SavedTemplate } from '../../types';
+import type { LoadedPdfDocument, PdfTextBlock, SavedTemplate, TemplateCategory } from '../../types';
 import {
   buildEditedPdfBlob,
   drawEditedBlocksOnCanvas,
@@ -53,6 +53,7 @@ interface PendingTemplateDraft {
   fileType: 'pdf' | 'image';
   thumbnailDataUrl: string;
   title: string;
+  category: TemplateCategory;
 }
 
 interface HistoryState {
@@ -234,6 +235,12 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
 
   // Ready Templates Library state
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
+  const [activeCategory, setActiveCategory] = useState<TemplateCategory>('incoming');
+  const incomingCount = templates.filter((item) => (item.category || 'incoming') === 'incoming').length;
+  const outgoingCount = templates.filter((item) => item.category === 'outgoing').length;
+  const filteredTemplates = templates.filter(
+    (item) => (item.category || 'incoming') === activeCategory
+  );
   const [isLoadingTemplates, setIsLoadingTemplates] = useState<boolean>(true);
   const [isPreparingTemplate, setIsPreparingTemplate] = useState<boolean>(false);
   const [pendingDraft, setPendingDraft] = useState<PendingTemplateDraft | null>(null);
@@ -524,6 +531,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
           fileType: isPdf ? 'pdf' : 'image',
           thumbnailDataUrl,
           title: defaultTitle || file.name,
+          category: activeCategory,
         });
       } catch (err) {
         console.error('Failed to prepare template thumbnail:', err);
@@ -532,7 +540,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
         setIsPreparingTemplate(false);
       }
     },
-    [isAdmin, onToast, t.editor.emptyFileError, t.readyTemplates.addErrorToast]
+    [activeCategory, isAdmin, onToast, t.editor.emptyFileError, t.readyTemplates.addErrorToast]
   );
 
   const handleSaveCurrentDocAsTemplate = useCallback(async () => {
@@ -559,6 +567,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
           fileType: isPdf ? 'pdf' : 'image',
           thumbnailDataUrl,
           title: defaultTitle || srcFile.name,
+          category: activeCategory,
         });
       } else {
         const built = await buildEditedPdfBlob(pdfDoc, blocks);
@@ -574,6 +583,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
           fileType: 'pdf',
           thumbnailDataUrl: built.thumbnailDataUrl,
           title: defaultTitle || pdfName,
+          category: activeCategory,
         });
       }
     } catch (err) {
@@ -582,7 +592,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     } finally {
       setIsPreparingTemplate(false);
     }
-  }, [blocks, editedCount, isAdmin, onToast, pdfDoc, t.readyTemplates.addErrorToast]);
+  }, [activeCategory, blocks, editedCount, isAdmin, onToast, pdfDoc, t.readyTemplates.addErrorToast]);
 
   const handleConfirmSaveTemplate = useCallback(
     async (e: React.FormEvent) => {
@@ -595,10 +605,12 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
         const saved = await addTemplate({
           file: pendingDraft.file,
           title: trimmedTitle,
+          category: pendingDraft.category,
           thumbnailDataUrl: pendingDraft.thumbnailDataUrl,
           adminPassword,
         });
         setTemplates((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
+        setActiveCategory(saved.category);
         setPendingDraft(null);
         onToast(
           'success',
@@ -1044,6 +1056,43 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
             </div>
           </div>
 
+          {/* Template Category Selector */}
+          <div>
+            <span className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+              Şablon Bölümü
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={isSavingTemplate}
+                onClick={() =>
+                  setPendingDraft((prev) => (prev ? { ...prev, category: 'incoming' } : null))
+                }
+                className={`h-9 rounded-xl text-xs font-semibold border transition-colors ${
+                  pendingDraft.category === 'incoming'
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                }`}
+              >
+                Gelen
+              </button>
+              <button
+                type="button"
+                disabled={isSavingTemplate}
+                onClick={() =>
+                  setPendingDraft((prev) => (prev ? { ...prev, category: 'outgoing' } : null))
+                }
+                className={`h-9 rounded-xl text-xs font-semibold border transition-colors ${
+                  pendingDraft.category === 'outgoing'
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                }`}
+              >
+                Gönderilen
+              </button>
+            </div>
+          </div>
+
           {/* Template Name Input */}
           <div>
             <label
@@ -1205,12 +1254,44 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
               )}
             </div>
 
+            {/* Gelen / Gönderilen Tabs */}
+            <div className="inline-flex p-1 rounded-2xl bg-slate-200/75 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setActiveCategory('incoming')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                  activeCategory === 'incoming'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <span>Gelen</span>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
+                  {incomingCount}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveCategory('outgoing')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                  activeCategory === 'outgoing'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <span>Gönderilen</span>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+                  {outgoingCount}
+                </span>
+              </button>
+            </div>
+
             {isLoadingTemplates ? (
               <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-12 flex items-center justify-center gap-2.5 text-sm font-medium text-slate-500 dark:text-slate-400">
                 <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
                 <span>{t.readyTemplates.loadingList}</span>
               </div>
-            ) : templates.length === 0 ? (
+            ) : filteredTemplates.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700/90 bg-white/80 dark:bg-slate-900/65 px-6 py-16 text-center shadow-sm">
                 <div className="w-12 h-12 mx-auto mb-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center">
                   <LayoutGrid className="w-6 h-6" />
@@ -1224,7 +1305,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5">
-                {templates.map((tpl) => {
+                {filteredTemplates.map((tpl) => {
                   const isConfirming = isAdmin && confirmDeleteId === tpl.id;
                   const isDeleting = deletingId === tpl.id;
 

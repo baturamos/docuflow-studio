@@ -15,6 +15,7 @@ const STORAGE_BUCKET = 'templates';
 interface DbTemplateRow {
   id: string;
   title: string;
+  category?: 'incoming' | 'outgoing' | null;
   file_name: string;
   file_type: 'pdf' | 'image';
   file_url: string;
@@ -25,6 +26,7 @@ interface DbTemplateRow {
 
 interface PostTemplateBody {
   title?: string;
+  category?: 'incoming' | 'outgoing';
   fileName?: string;
   fileType?: 'pdf' | 'image';
   fileBase64?: string;
@@ -137,6 +139,7 @@ function toClientTemplate(row: DbTemplateRow) {
   return {
     id: row.id,
     title: row.title,
+    category: row.category === 'outgoing' ? 'outgoing' : 'incoming',
     fileName: row.file_name,
     fileType: row.file_type,
     mimeType: inferMimeFromFileName(row.file_name, row.file_type),
@@ -179,6 +182,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
       const body = parseJsonBody(req.body);
       const title = (body.title || '').trim();
+      const category = body.category === 'outgoing' ? 'outgoing' : 'incoming';
       const fileName = (body.fileName || '').trim();
       const fileType = body.fileType;
       const rawFileBase64 = typeof body.fileBase64 === 'string' ? body.fileBase64 : '';
@@ -252,6 +256,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         .from('templates')
         .insert({
           title: title || fallbackTitle,
+          category,
           file_name: normalizedFileName,
           file_type: meta.normalizedFileType,
           file_url: fileUrl,
