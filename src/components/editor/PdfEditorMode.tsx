@@ -19,6 +19,9 @@ import {
   X,
   Check,
   Image as ImageIcon,
+  Eye,
+  EyeOff,
+  Layers,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import type { LoadedPdfDocument, PdfTextBlock, SavedTemplate, TemplateCategory } from '../../types';
@@ -39,6 +42,8 @@ import {
   listTemplates,
   loadTemplateFile,
 } from '../../utils/templateStore';
+import { BulkTemplateUploadModal } from './BulkTemplateUploadModal';
+import { ReferenceAnnotatorPane } from './ReferenceAnnotatorPane';
 
 interface PdfEditorModeProps {
   onToast: (type: 'success' | 'info' | 'error', message: string) => void;
@@ -78,13 +83,6 @@ interface EditableTextBlockProps {
   onBlurBlock: (id: string, text: string) => void;
 }
 
-/**
- * Strictly memoized contentEditable block with ZERO React children.
- * - DOM textContent is set ONLY on initial mount or external Undo/Redo/Reset.
- * - HTML text is visible ONLY while actively editing (`isActive`); on blur,
- *   the 2.5x overlay Canvas renders the committed text with identical antialiasing
- *   and zero ClearType mismatch!
- */
 const EditableTextBlock = React.memo<EditableTextBlockProps>(
   ({
     block,
@@ -101,14 +99,12 @@ const EditableTextBlock = React.memo<EditableTextBlockProps>(
     const latestTextRef = useRef(block.text);
     latestTextRef.current = block.text;
 
-    // Populate initial DOM text once on mount
     useLayoutEffect(() => {
       if (ref.current) {
         ref.current.textContent = latestTextRef.current;
       }
     }, []);
 
-    // Sync DOM text ONLY on external mutations (Undo / Redo / Reset)
     useEffect(() => {
       if (externalSyncVersion === 0) return;
       const el = ref.current;
@@ -117,7 +113,6 @@ const EditableTextBlock = React.memo<EditableTextBlockProps>(
       }
     }, [externalSyncVersion]);
 
-    // Auto-focus newly created free-text areas when user clicks empty space
     useEffect(() => {
       if (autoFocus && ref.current) {
         ref.current.focus();
@@ -125,7 +120,6 @@ const EditableTextBlock = React.memo<EditableTextBlockProps>(
     }, [autoFocus]);
 
     const fontSizePx = Math.max(5, block.fontSize * zoom);
-    // Only show HTML text while actively focused AND modified/new; blurred edits are rendered on 2.5x Canvas
     const showHtmlText = isActive && (block.isEdited || block.isNew);
     const isRightAligned = block.textAlign === 'right';
     const fontFamilyStack = block.cssFontFamily || buildBlockFontFamily(block.fontFamily);
@@ -233,7 +227,10 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
 
-  // Ready Templates Library state
+  const [showReferencePane, setShowReferencePane] = useState<boolean>(true);
+  const [referenceSessionKey, setReferenceSessionKey] = useState<number>(0);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState<boolean>(false);
+
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [activeCategory, setActiveCategory] = useState<TemplateCategory>('incoming');
   const incomingCount = templates.filter((item) => (item.category || 'incoming') === 'incoming').length;
@@ -277,6 +274,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     if (!isAdmin) {
       setPendingDraft(null);
       setConfirmDeleteId(null);
+      setIsBulkModalOpen(false);
     }
   }, [isAdmin]);
 
@@ -297,6 +295,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     setCurrentPage(1);
     setZoom(1.0);
     setConfirmDeleteId(null);
+    setReferenceSessionKey((k) => k + 1);
     void refreshTemplates();
   }, [refreshTemplates]);
 
@@ -306,7 +305,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     }
   }, [closeCurrentDocument, homeSignal]);
 
-  // Clean up embedded PDF.js document & FontFaces only on unmount
   useEffect(() => {
     return () => {
       if (pdfCleanupRef.current) {
@@ -331,8 +329,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     [blocks]
   );
 
-  // Render masks + committed (blurred) edits directly onto the 2.5x overlay Canvas
-  // so blurred edits share 100% identical antialiasing, sharpness, and color with the PDF!
   useEffect(() => {
     const canvas = overlayCanvasRef.current;
     if (!canvas || !activePageMeta) return;
@@ -351,7 +347,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     drawEditedBlocksOnCanvas(ctx, currentPageBlocks, scale, activeEditingId);
   }, [activePageMeta, currentPageBlocks, activeEditingId]);
 
-  // Keep an offscreen high-res canvas of current page for instant background sampling
   useEffect(() => {
     if (!activePageMeta) return;
     const img = new Image();
@@ -436,6 +431,8 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
         setExternalSyncVersion(0);
         setCurrentPage(1);
         setZoom(1.0);
+        setShowReferencePane(true);
+        setReferenceSessionKey((k) => k + 1);
         if (successToast) {
           onToast('success', successToast);
         } else if (result.usedOcr) {
@@ -470,6 +467,8 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
         setExternalSyncVersion(0);
         setCurrentPage(1);
         setZoom(1.0);
+        setShowReferencePane(true);
+        setReferenceSessionKey((k) => k + 1);
         onToast('success', format(t.editor.ocrDoneToast, { count: result.blocks.length }));
       } catch (err) {
         console.error('Failed to load image with OCR:', err);
@@ -751,7 +750,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     });
   }, []);
 
-  // Single click anywhere without an existing text block immediately opens a transparent editable area
   const handlePageEmptyClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!activePageMeta || !pageContainerRef.current) return;
@@ -854,17 +852,12 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     onToast('info', t.editor.allResetToast);
   }, [commitHistory, onToast, t.editor.allResetToast]);
 
-  // Global keyboard shortcuts:
-  // - Esc: close template modal or blur active text
-  // - Alt + ArrowUp / ArrowDown (while actively editing): fine-tune font size +/- 0.5px
-  // - Alt + B (while actively editing): cycle font weight 400 -> 500 -> 600 -> 700
-  // - Ctrl+Z / Ctrl+Y (when not typing): undo / redo
   useEffect(() => {
     const WEIGHT_CYCLE = [400, 500, 600, 700] as const;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (pendingDraft) {
-        if (e.key === 'Escape' && !isSavingTemplate) {
+      if (pendingDraft || isBulkModalOpen) {
+        if (e.key === 'Escape' && pendingDraft && !isSavingTemplate) {
           setPendingDraft(null);
         }
         return;
@@ -882,7 +875,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
         return;
       }
 
-      // Hidden fine-tune shortcuts active ONLY while editing a block (no UI clutter)
       if (activeEditingId && isContentEditable && e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
@@ -930,7 +922,15 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeEditingId, commitHistory, handleRedo, handleUndo, isSavingTemplate, pendingDraft]);
+  }, [
+    activeEditingId,
+    commitHistory,
+    handleRedo,
+    handleUndo,
+    isBulkModalOpen,
+    isSavingTemplate,
+    pendingDraft,
+  ]);
 
   const handleExport = useCallback(async () => {
     if (!pdfDoc) return;
@@ -989,6 +989,24 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     </>
   );
 
+  const bulkUploadModalEl = isAdmin ? (
+    <BulkTemplateUploadModal
+      isOpen={isBulkModalOpen}
+      onClose={() => setIsBulkModalOpen(false)}
+      defaultCategory={activeCategory}
+      adminPassword={adminPassword}
+      onTemplateAdded={(saved) =>
+        setTemplates((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)])
+      }
+      onCategorySwitch={(cat) => setActiveCategory(cat)}
+      onUnauthorized={() => {
+        setIsBulkModalOpen(false);
+        onAdminUnauthorized?.();
+      }}
+      onToast={onToast}
+    />
+  ) : null;
+
   const saveTemplateModalEl = pendingDraft ? (
     <div
       className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
@@ -1020,7 +1038,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
         </div>
 
         <form onSubmit={(e) => void handleConfirmSaveTemplate(e)} className="p-5 space-y-4">
-          {/* Thumbnail preview */}
           <div className="flex items-start gap-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70">
             <div className="w-20 h-28 rounded-lg overflow-hidden bg-white border border-slate-200 dark:border-slate-700 shrink-0 shadow-sm flex items-center justify-center">
               {pendingDraft.thumbnailDataUrl ? (
@@ -1056,7 +1073,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
             </div>
           </div>
 
-          {/* Template Category Selector */}
           <div>
             <span className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
               Şablon Bölümü
@@ -1093,7 +1109,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
             </div>
           </div>
 
-          {/* Template Name Input */}
           <div>
             <label
               htmlFor="template-title-input"
@@ -1116,7 +1131,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
             />
           </div>
 
-          {/* Actions */}
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
@@ -1208,10 +1222,10 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
       >
         {isAdmin && fileInputEl}
         {isAdmin && saveTemplateModalEl}
+        {bulkUploadModalEl}
         {preparingOverlayEl}
 
         <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-7 sm:py-10 space-y-6">
-          {/* Ready Templates Library Section (Clean gallery for normal users; Admin gets add/open/delete controls) */}
           <section className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
@@ -1232,7 +1246,7 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
               </div>
 
               {isAdmin && (
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
@@ -1240,6 +1254,15 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
                   >
                     <Upload className="w-4 h-4" />
                     <span>{t.editor.browseButton}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsBulkModalOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 font-semibold text-xs sm:text-sm shadow-sm transition-all"
+                  >
+                    <Layers className="w-4 h-4" />
+                    <span>Toplu PDF Ekle</span>
                   </button>
 
                   <button
@@ -1254,7 +1277,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
               )}
             </div>
 
-            {/* Gelen / Gönderilen Tabs */}
             <div className="inline-flex p-1 rounded-2xl bg-slate-200/75 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800">
               <button
                 type="button"
@@ -1324,7 +1346,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
                       }}
                       className="group relative flex flex-col rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-md hover:border-indigo-400 dark:hover:border-indigo-500/80 transition-all overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                     >
-                      {/* Thumbnail Container */}
                       <div className="relative aspect-[3/4] w-full bg-slate-100 dark:bg-slate-800/80 overflow-hidden border-b border-slate-100 dark:border-slate-800">
                         {tpl.thumbnailUrl ? (
                           <img
@@ -1343,7 +1364,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
                           </div>
                         )}
 
-                        {/* File Type Badge (Top-Left) */}
                         <span
                           className={`absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider shadow-sm ${
                             tpl.fileType === 'pdf'
@@ -1356,7 +1376,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
                             : t.readyTemplates.badgeImg}
                         </span>
 
-                        {/* Admin-Only Delete Button / Inline Confirm (Top-Right) */}
                         {isAdmin && (
                           <div
                             className="absolute top-2 right-2 z-10"
@@ -1401,7 +1420,6 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
                         )}
                       </div>
 
-                      {/* Card Footer */}
                       <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-white dark:bg-slate-900">
                         <p
                           className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
@@ -1452,9 +1470,9 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
     >
       {isAdmin && fileInputEl}
       {isAdmin && saveTemplateModalEl}
+      {bulkUploadModalEl}
       {preparingOverlayEl}
 
-      {/* Minimal Top Bar */}
       <div className="h-12 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 sm:px-5 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -1569,6 +1587,24 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowReferencePane((prev) => !prev)}
+            title={showReferencePane ? 'Orijinal referansı gizle' : 'Orijinal referansı göster'}
+            className={`h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              showReferencePane
+                ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60'
+                : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+            }`}
+          >
+            {showReferencePane ? (
+              <EyeOff className="w-3.5 h-3.5" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden md:inline">Referans</span>
+          </button>
+
           {isAdmin && (
             <button
               type="button"
@@ -1615,55 +1651,87 @@ export const PdfEditorMode: React.FC<PdfEditorModeProps> = ({
         </div>
       </div>
 
-      {/* Centered PDF Workspace */}
-      <main className="flex-1 studio-canvas-bg overflow-auto flex justify-center items-start py-8 px-6">
-        {activePageMeta && (
-          <div
-            ref={pageContainerRef}
-            onClick={handlePageEmptyClick}
-            style={{
-              width: `${activePageMeta.width * zoom}px`,
-              height: `${activePageMeta.height * zoom}px`,
-            }}
-            className="relative bg-white shadow-paper rounded-[2px] shrink-0 cursor-text"
-          >
-            {/* Base High-DPI Rendered PDF Page */}
-            <img
-              src={activePageMeta.imageDataUrl}
-              alt={`PDF Page ${activePageMeta.pageNumber}`}
-              draggable={false}
-              className="w-full h-full block pointer-events-none select-none"
-            />
+      <main className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+          {showReferencePane && (
+            <div className="h-10 shrink-0 px-3 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  Düzenlenebilir PDF
+                </span>
+                {editedCount > 0 && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
+                    {editedCount} değişiklik
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
+                Metinlere veya boş alana tıklayıp düzenle
+              </span>
+            </div>
+          )}
 
-            {/* 2.5x High-DPI Overlay Canvas: draws silent background masks & blurred edits identically to PDF */}
-            <canvas
-              ref={overlayCanvasRef}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                pointerEvents: 'none',
-                zIndex: 15,
-              }}
-            />
+          <div className="flex-1 studio-canvas-bg overflow-auto flex justify-center items-start py-6 px-4">
+            {activePageMeta && (
+              <div
+                ref={pageContainerRef}
+                onClick={handlePageEmptyClick}
+                style={{
+                  width: `${activePageMeta.width * zoom}px`,
+                  height: `${activePageMeta.height * zoom}px`,
+                }}
+                className="relative bg-white shadow-paper rounded-[2px] shrink-0 cursor-text"
+              >
+                <img
+                  src={activePageMeta.imageDataUrl}
+                  alt={`PDF Page ${activePageMeta.pageNumber}`}
+                  draggable={false}
+                  className="w-full h-full block pointer-events-none select-none"
+                />
 
-            {/* Topmost Memoized Zero-Friction Editable Text Blocks (visible only while actively editing) */}
-            {currentPageBlocks.map((block) => (
-              <EditableTextBlock
-                key={block.id}
-                block={block}
-                pageWidth={activePageMeta.width}
-                zoom={zoom}
-                isActive={activeEditingId === block.id}
-                autoFocus={autoFocusId === block.id}
-                externalSyncVersion={externalSyncVersion}
-                onFocusBlock={handleFocusBlock}
-                onInputBlock={handleInputBlock}
-                onBlurBlock={handleBlurBlock}
-              />
-            ))}
+                <canvas
+                  ref={overlayCanvasRef}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    pointerEvents: 'none',
+                    zIndex: 15,
+                  }}
+                />
+
+                {currentPageBlocks.map((block) => (
+                  <EditableTextBlock
+                    key={block.id}
+                    block={block}
+                    pageWidth={activePageMeta.width}
+                    zoom={zoom}
+                    isActive={activeEditingId === block.id}
+                    autoFocus={autoFocusId === block.id}
+                    externalSyncVersion={externalSyncVersion}
+                    onFocusBlock={handleFocusBlock}
+                    onInputBlock={handleInputBlock}
+                    onBlurBlock={handleBlurBlock}
+                  />
+                ))}
+              </div>
+            )}
           </div>
+        </div>
+
+        {showReferencePane && activePageMeta && (
+          <ReferenceAnnotatorPane
+            key={referenceSessionKey}
+            imageDataUrl={activePageMeta.imageDataUrl}
+            pageNumber={activePageMeta.pageNumber}
+            pageCount={pdfDoc.pageCount}
+            pageWidth={activePageMeta.width}
+            pageHeight={activePageMeta.height}
+            zoom={zoom}
+            onClose={() => setShowReferencePane(false)}
+          />
         )}
       </main>
 
